@@ -1,0 +1,60 @@
+import streamlit as st
+import easyocr
+from pypinyin import pinyin, Style
+from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+
+st.set_page_config(page_title="漫畫注音助手", layout="centered")
+st.title("🎨 漫畫豎排注音辨識")
+
+@st.cache_resource
+def load_ocr():
+    # 下載繁體中文模型
+    return easyocr.Reader(['ch_tra'])
+
+reader = load_ocr()
+
+uploaded_file = st.file_uploader("拍下漫畫內頁", type=["jpg", "png", "jpeg"])
+
+if uploaded_file:
+    image = Image.open(uploaded_file).convert("RGB")
+    draw = ImageDraw.Draw(image)
+    
+    # 這裡建議在 GitHub 存一個 .ttf 字體檔，不然注音可能顯示不出來
+    # font_path = "YourFont.ttf" 
+    # font = ImageFont.truetype(font_path, 20)
+
+    if st.button("一鍵生成注音圖層"):
+        img_np = np.array(image)
+        results = reader.readtext(img_np)
+        
+        for (bbox, text, prob) in results:
+            # 1. 計算該區塊是橫排還是豎排
+            # bbox 格式: [[x,y], [x,y], [x,y], [x,y]]
+            width = bbox[1][0] - bbox[0][0]
+            height = bbox[2][1] - bbox[0][1]
+            is_vertical = height > width * 1.5 
+
+            # 2. 取得注音
+            zhuyin_data = pinyin(text, style=Style.BOPOMOFO)
+            
+            # 3. 繪製逻辑
+            top_left = tuple(bbox[0])
+            if is_vertical:
+                # 豎排：注音標註在漢字右側
+                st.write(f"🏮 豎排偵測：{text}")
+                # 這裡可以加入更複雜的座標偏移邏輯
+            else:
+                # 橫排：注音標註在漢字上方
+                st.write(f"📖 橫排偵測：{text}")
+            
+            # 在圖片上畫個淡色框表示識別成功
+            draw.rectangle([tuple(bbox[0]), tuple(bbox[2])], outline="cyan", width=3)
+
+        st.image(image, caption="辨識結果（青色框代表已處理）", use_column_width=True)
+        st.success("辨識完畢！你現在可以長按圖片儲存到手機相簿。")
+streamlit
+easyocr
+pypinyin
+pillow
+opencv-python-headless
